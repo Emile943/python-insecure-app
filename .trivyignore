@@ -1,0 +1,3 @@
+﻿
+# Build-only system setuptools in distroless base image (not used at runtime)
+CVE-2025-47273
