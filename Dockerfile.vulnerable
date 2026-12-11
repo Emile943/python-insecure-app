@@ -1,0 +1,16 @@
+﻿FROM python:3.13
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    netcat-openbsd \
+    vim
+
+COPY pyproject.toml .
+COPY app ./app
+RUN pip install .
+
+EXPOSE 1337
+CMD ["python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337"]
