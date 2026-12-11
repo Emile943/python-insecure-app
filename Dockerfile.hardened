@@ -1,0 +1,45 @@
+﻿# syntax=docker/dockerfile:1
+
+# =============================================================================
+# STAGE 1 : BUILDER
+# =============================================================================
+FROM python:3.13-slim-trixie AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv
+
+WORKDIR /app
+
+RUN python3 -m venv ${VIRTUAL_ENV}
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+
+COPY pyproject.toml .
+COPY app ./app
+RUN pip install --no-cache-dir --upgrade pip setuptools \
+    && pip install --no-cache-dir . \
+    && pip install --no-cache-dir --upgrade "msgpack>=1.2.3" "urllib3>=2.8.0"
+
+# =============================================================================
+# STAGE 2 : RUNTIME DISTROLESS NON-ROOT
+# =============================================================================
+FROM gcr.io/distroless/python3-debian13:nonroot AS runtime
+
+LABEL project="Python Insecure App" \
+      service="FastAPI" \
+      security.hardened="distroless-nonroot"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:/usr/local/bin:/usr/bin:/bin"
+
+WORKDIR /app
+
+COPY --from=builder --chown=nonroot:nonroot /opt/venv /opt/venv
+COPY --chown=nonroot:nonroot app ./app
+
+USER nonroot:nonroot
+
+EXPOSE 1337
+ENTRYPOINT ["/opt/venv/bin/python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337"]
